@@ -2,248 +2,463 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>宿舍用电监测</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>宿舍用电监测 · 控制台</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>
   :root{
-    --bg:#0f1420; --card:#1a2233; --line:#26314a;
-    --txt:#e8eefc; --dim:#8a97b0; --accent:#3ea6ff;
-    --ok:#2ecc71; --warn:#ffb020; --danger:#ff5c5c;
+    --bg:#0b111c; --panel:#111a2a; --panel2:#0e1727; --line:#1e2b42;
+    --txt:#e6eefc; --dim:#7d8ca6; --mid:#9fb0c9;
+    --accent:#3ea6ff; --cyan:#2ee6c8; --ok:#35d07f; --warn:#ffb020; --danger:#ff5c5c;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box}
+  html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--txt);
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    padding:16px;max-width:520px;margin:0 auto;
+    display:flex;flex-direction:column;
   }
-  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-  .title{font-size:15px;font-weight:600;letter-spacing:.5px}
-  .title span{color:var(--dim);font-weight:400;font-size:12px;margin-left:6px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block;margin-right:6px}
-  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .dot.off{background:var(--danger)}
-  .gear{background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;padding:4px 8px}
 
-  .power-card{
-    background:linear-gradient(160deg,#1c2942,#151d2e);
-    border:1px solid var(--line);border-radius:16px;
-    padding:22px 18px;text-align:center;margin-bottom:12px;position:relative;overflow:hidden;
+  /* ---------- 顶栏 ---------- */
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel2);
+    flex:none;
   }
-  .power-card::after{
+  header .logo{
+    width:22px;height:22px;border-radius:6px;
+    background:linear-gradient(135deg,var(--accent),var(--cyan));
+    display:flex;align-items:center;justify-content:center;font-size:13px;color:#04121e;font-weight:700;
+  }
+  header h1{font-size:14px;font-weight:600;margin:0;letter-spacing:.4px}
+  header .sub{font-size:12px;color:var(--dim);margin-left:2px}
+  header .spacer{flex:1}
+  header .conn{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#4a5568}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.off{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+  header button{
+    background:transparent;border:1px solid var(--line);color:var(--mid);
+    padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit;
+  }
+  header button:hover{border-color:var(--accent);color:var(--txt)}
+
+  /* ---------- 主区 ---------- */
+  main{display:flex;flex:1;min-height:0}
+
+  /* 左 */
+  .left{padding:18px 20px;display:flex;flex-direction:column;gap:14px;flex:1;min-width:0}
+
+  .alert{
+    display:none;background:rgba(255,92,92,.1);border:1px solid rgba(255,92,92,.45);
+    border-left:3px solid var(--danger);border-radius:8px;padding:11px 14px;font-size:13px;
+    color:#ffc2c2;line-height:1.55;
+  }
+  .alert.show{display:block;animation:blink 1.6s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.62}}
+
+  .hero{
+    background:linear-gradient(150deg,#132038,#0e1727);
+    border:1px solid var(--line);border-radius:14px;padding:26px 24px;
+    position:relative;overflow:hidden;
+  }
+  .hero::before{
     content:'';position:absolute;inset:0;
-    background:radial-gradient(circle at 50% 0%,rgba(62,166,255,.16),transparent 65%);
+    background:radial-gradient(600px 180px at 20% 0%,rgba(62,166,255,.14),transparent 70%);
     pointer-events:none;
   }
-  .pw{font-size:56px;font-weight:700;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
-  .pw small{font-size:18px;font-weight:500;color:var(--dim);margin-left:4px;letter-spacing:0}
-  .pw-label{font-size:12px;color:var(--dim);margin-top:8px;letter-spacing:2px}
-  .state{
-    display:inline-block;margin-top:14px;padding:4px 14px;border-radius:20px;
-    font-size:12px;border:1px solid var(--line);color:var(--dim);
+  .hero.over{border-color:rgba(255,92,92,.5)}
+  .hero-top{display:flex;align-items:baseline;gap:14px}
+  .pw{font-size:64px;font-weight:700;line-height:1;letter-spacing:-2.5px;font-variant-numeric:tabular-nums}
+  .pw small{font-size:20px;font-weight:500;color:var(--dim);margin-left:6px;letter-spacing:0}
+  .pw-cap{font-size:12px;color:var(--dim);letter-spacing:2px}
+  .chips{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .chip{
+    font-size:12px;padding:5px 13px;border-radius:6px;border:1px solid var(--line);
+    color:var(--mid);background:rgba(255,255,255,.02);
   }
-  .state.on{color:var(--ok);border-color:rgba(46,204,113,.4);background:rgba(46,204,113,.08)}
-  .state.off{color:var(--dim)}
+  .chip.scene{border-color:rgba(62,166,255,.45);color:#8fd0ff;background:rgba(62,166,255,.09)}
+  .chip.on{border-color:rgba(53,208,127,.45);color:#7fe8ae;background:rgba(53,208,127,.09)}
+  .chip.off{color:var(--dim)}
 
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
-  .cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center}
-  .cell .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
-  .cell .k{font-size:11px;color:var(--dim);margin-top:4px;letter-spacing:.5px}
+  .chart-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 12px 6px;flex:1;min-height:180px;display:flex;flex-direction:column}
+  .chart-card .hd{font-size:12px;color:var(--dim);padding:0 6px 8px;letter-spacing:1px;display:flex;justify-content:space-between}
+  .chart{flex:1;min-height:140px;width:100%}
 
-  .chart-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px 2px;margin-bottom:12px}
-  .chart{width:100%;height:150px}
-
-  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-  .btn{
-    border:none;border-radius:12px;padding:16px;font-size:16px;font-weight:600;
-    cursor:pointer;transition:.15s;font-family:inherit;color:#fff;
+  .ctrl{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:none}
+  .ctrl button{
+    padding:15px;border:none;border-radius:11px;font-size:15px;font-weight:600;
+    cursor:pointer;font-family:inherit;color:#fff;transition:.15s;
   }
-  .btn:active{transform:scale(.97)}
-  .btn-on{background:linear-gradient(135deg,#2ecc71,#1fa35a)}
-  .btn-off{background:linear-gradient(135deg,#3a4a66,#2a3548)}
-  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .ctrl button:active{transform:scale(.98)}
+  .ctrl button:disabled{opacity:.4;cursor:not-allowed}
+  .btn-on{background:linear-gradient(135deg,#2fbf74,#1e8f56)}
+  .btn-off{background:linear-gradient(135deg,#33415c,#26303f)}
 
-  .meta{font-size:11px;color:var(--dim);line-height:1.9;word-break:break-all}
-  .meta b{color:#a9b8d4;font-weight:500}
+  /* 右 */
+  .right{
+    width:318px;flex:none;border-left:1px solid var(--line);background:var(--panel2);
+    padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
+  .card h3{
+    margin:0 0 12px;font-size:11px;font-weight:500;color:var(--dim);
+    letter-spacing:1.6px;text-transform:uppercase;
+  }
+  .row{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:7px 0}
+  .row + .row{border-top:1px solid rgba(30,43,66,.6)}
+  .row .k{color:var(--dim)}
+  .row .v{color:var(--txt);font-variant-numeric:tabular-nums}
+  .row .v.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .ok{color:var(--ok)} .bad{color:var(--danger)} .cy{color:var(--cyan)} .wn{color:var(--warn)}
 
-  .panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-  .panel.show{display:block}
-  .panel label{display:block;font-size:11px;color:var(--dim);margin:10px 0 5px}
-  .panel input{
-    width:100%;background:#0e1524;border:1px solid var(--line);border-radius:8px;
+  .stat{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0}
+  .stat + .stat{border-top:1px solid rgba(30,43,66,.6)}
+  .stat .k{font-size:12px;color:var(--dim)}
+  .stat .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+  .stat .v u{font-size:11px;font-weight:400;color:var(--dim);text-decoration:none;margin-left:3px}
+
+  .events{list-style:none;margin:0;padding:0;max-height:190px;overflow-y:auto}
+  .events li{font-size:12px;color:var(--mid);padding:7px 0;border-bottom:1px solid rgba(30,43,66,.5);display:flex;gap:8px}
+  .events li:last-child{border:none}
+  .events .t{color:var(--dim);flex:none;font-variant-numeric:tabular-nums}
+  .events .empty{color:var(--dim);justify-content:center;padding:14px 0}
+
+  /* 设置弹层 */
+  .modal{position:fixed;inset:0;background:rgba(4,8,15,.75);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal.show{display:flex}
+  .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:100%;max-width:380px}
+  .modal-box h2{margin:0 0 4px;font-size:15px}
+  .modal-box p{margin:0 0 16px;font-size:12px;color:var(--dim);line-height:1.6}
+  .modal-box label{display:block;font-size:11px;color:var(--dim);margin:11px 0 5px;letter-spacing:.5px}
+  .modal-box input{
+    width:100%;background:#0a1120;border:1px solid var(--line);border-radius:8px;
     padding:10px;color:var(--txt);font-size:13px;font-family:inherit;
   }
-  .panel .hint{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.7}
-  .panel .save{margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;
-    background:var(--accent);color:#06101d;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
+  .modal-box .btns{display:flex;gap:10px;margin-top:18px}
+  .modal-box .btns button{flex:1;padding:11px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+  .m-save{background:var(--accent);color:#04121e}
+  .m-cancel{background:transparent;border:1px solid var(--line)!important;color:var(--mid)}
+
+  /* 移动端 */
+  @media (max-width:820px){
+    main{flex-direction:column}
+    .right{width:auto;border-left:none;border-top:1px solid var(--line)}
+    .pw{font-size:50px}
+    .left{padding:14px}
+  }
 </style>
 </head>
 <body>
 
-<div class="top">
-  <div class="title">宿舍用电监测<span id="room">101</span></div>
-  <div>
-    <span class="dot" id="dot"></span><span style="font-size:12px;color:var(--dim)" id="conn">未连接</span>
-    <button class="gear" onclick="togglePanel()">⚙</button>
+<header>
+  <div class="logo">⚡</div>
+  <h1>宿舍用电监测</h1>
+  <span class="sub">房间 <b id="roomLabel">101</b></span>
+  <div class="spacer"></div>
+  <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">未连接</span></div>
+  <button onclick="openCfg()">设置</button>
+</header>
+
+<main>
+  <!-- ============ 左：主数据 ============ -->
+  <section class="left">
+    <div class="alert" id="alertBox">
+      <b id="alertTitle">功率超过阈值</b><br><span id="alertBody"></span>
+    </div>
+
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <div class="pw" id="pw">--<small>W</small></div>
+        <div class="pw-cap">实时功率</div>
+      </div>
+      <div class="chips">
+        <span class="chip scene" id="sceneChip">等待数据</span>
+        <span class="chip off" id="stateChip">未知</span>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="hd"><span>功率趋势</span><span id="chartHint">最近 60 个采样点</span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+
+    <div class="ctrl">
+      <button class="btn-on"  id="btnOn"  onclick="send('on')">通 电</button>
+      <button class="btn-off" id="btnOff" onclick="send('off')">断 电</button>
+    </div>
+  </section>
+
+  <!-- ============ 右：状态面板 ============ -->
+  <aside class="right">
+
+    <div class="card">
+      <h3>连接状态</h3>
+      <div class="row"><span class="k">MQTT 订阅</span><span class="v ok" id="stMqtt">未连接</span></div>
+      <div class="row"><span class="k">设备</span><span class="v" id="stDev">—</span></div>
+      <div class="row"><span class="k">距上次数据</span><span class="v cy" id="stAge">—</span></div>
+      <div class="row"><span class="k">数据时间</span><span class="v mono" id="stTime">—</span></div>
+    </div>
+
+    <div class="card">
+      <h3>实时参数</h3>
+      <div class="stat"><span class="k">电压</span><span class="v" id="vV">--<u>V</u></span></div>
+      <div class="stat"><span class="k">电流</span><span class="v" id="vA">--<u>A</u></span></div>
+      <div class="stat"><span class="k">功率</span><span class="v" id="vP">--<u>W</u></span></div>
+      <div class="stat"><span class="k">累计电量</span><span class="v" id="vE">--<u>kWh</u></span></div>
+      <div class="stat"><span class="k">功率因数</span><span class="v" id="vPf">--</span></div>
+    </div>
+
+    <div class="card">
+      <h3>统计与告警</h3>
+      <div class="row"><span class="k">累计电费</span><span class="v wn" id="stCost">-- 元</span></div>
+      <div class="row"><span class="k">告警阈值</span><span class="v" id="stLimit">800 W</span></div>
+      <div class="row"><span class="k">当前状态</span><span class="v" id="stAlert">正常</span></div>
+      <div class="row"><span class="k">今日告警</span><span class="v" id="stCount">0 次</span></div>
+    </div>
+
+    <div class="card">
+      <h3>最近事件</h3>
+      <ul class="events" id="events"><li class="empty">暂无记录</li></ul>
+    </div>
+  </aside>
+</main>
+
+<!-- 设置弹层 -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2>设备配置</h2>
+    <p>私钥和参数只保存在本机浏览器，不会上传服务器。</p>
+    <label>巴法云私钥（32 位）</label>
+    <input id="inUid" placeholder="在巴法云控制台首页复制">
+    <label>设备主题</label>
+    <input id="inTopic" placeholder="dorm101">
+    <label>功率告警阈值（W）</label>
+    <input id="inLimit" type="number" placeholder="800">
+    <label>电价（元 / 度）</label>
+    <input id="inPrice" type="number" step="0.01" placeholder="0.6">
+    <div class="btns">
+      <button class="m-cancel" onclick="closeCfg()">取消</button>
+      <button class="m-save" onclick="saveCfg()">保存</button>
+    </div>
   </div>
-</div>
-
-<div class="panel" id="panel">
-  <label>巴法云私钥（32 位）</label>
-  <input id="uid" placeholder="在巴法云控制台首页复制">
-  <label>设备主题</label>
-  <input id="topic" placeholder="dorm101">
-  <button class="save" onclick="saveCfg()">保存</button>
-  <div class="hint">私钥只保存在本机浏览器里，不会上传。清空浏览器数据后需要重新填写。</div>
-</div>
-
-<div class="power-card">
-  <div class="pw" id="pw">--<small>W</small></div>
-  <div class="pw-label">实时功率</div>
-  <div class="state off" id="state">未知</div>
-</div>
-
-<div class="grid">
-  <div class="cell"><div class="v" id="v">--</div><div class="k">电压 V</div></div>
-  <div class="cell"><div class="v" id="a">--</div><div class="k">电流 A</div></div>
-  <div class="cell"><div class="v" id="e">--</div><div class="k">电量 kWh</div></div>
-</div>
-
-<div class="chart-wrap">
-  <div class="chart" id="chart"></div>
-</div>
-
-<div class="btns">
-  <button class="btn btn-on"  id="btnOn"  onclick="send('on')">通电</button>
-  <button class="btn btn-off" id="btnOff" onclick="send('off')">断电</button>
-</div>
-
-<div class="meta">
-  <div>最近更新：<b id="last">—</b></div>
-  <div>原始报文：<b id="raw">—</b></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 
+// ---------------- 配置 ----------------
 let UID   = localStorage.getItem('bemfa_uid')   || '';
 let TOPIC = localStorage.getItem('bemfa_topic') || 'dorm101';
+let LIMIT = parseInt(localStorage.getItem('bemfa_limit') || '800', 10);
+let PRICE = parseFloat(localStorage.getItem('bemfa_price') || '0.6');
 
-$('uid').value   = UID;
-$('topic').value = TOPIC;
+$('roomLabel').textContent = TOPIC.slice(-3);
+$('stLimit').textContent = LIMIT + ' W';
 
+// ---------------- 曲线 ----------------
 const chart = echarts.init($('chart'), null, {renderer:'canvas'});
-const HIST  = [];
-const MAXP  = 60;              // 保留最近 60 个点
+const HIST = [], MAXP = 60;
 
 chart.setOption({
-  grid:{left:38,right:12,top:14,bottom:22},
+  grid:{left:46,right:16,top:12,bottom:24},
   xAxis:{type:'category',show:false,data:[]},
   yAxis:{
     type:'value',min:0,
     axisLine:{show:false},axisTick:{show:false},
-    splitLine:{lineStyle:{color:'#1f2a40'}},
-    axisLabel:{color:'#6b7a96',fontSize:10}
+    splitLine:{lineStyle:{color:'#182337'}},
+    axisLabel:{color:'#5f6f8a',fontSize:10}
+  },
+  tooltip:{
+    trigger:'axis',
+    backgroundColor:'rgba(14,23,39,.95)',
+    borderColor:'#1e2b42',
+    textStyle:{color:'#e6eefc',fontSize:12},
+    formatter: p => `${p[0].axisValue}<br/>功率 <b>${p[0].data} W</b>`
   },
   series:[{
-    type:'line',smooth:true,showSymbol:false,
-    data:[],
+    type:'line',smooth:true,showSymbol:false,data:[],
     lineStyle:{width:2,color:'#3ea6ff'},
     areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[
-      {offset:0,color:'rgba(62,166,255,.35)'},
+      {offset:0,color:'rgba(62,166,255,.32)'},
       {offset:1,color:'rgba(62,166,255,0)'}
     ])}
   }]
 });
 
-function togglePanel(){
-  $('panel').classList.toggle('show');
+// ---------------- 接口 ----------------
+const infoUrl = () =>
+  `https://apis.bemfa.com/vb/api/v2/topicInfo?openID=${encodeURIComponent(UID)}&type=1&topic=${encodeURIComponent(TOPIC)}`;
+const sendUrl = cmd =>
+  `https://apis.bemfa.com/va/sendMessage?uid=${encodeURIComponent(UID)}&topic=${encodeURIComponent(TOPIC)}&type=1&msg=${cmd}`;
+
+async function fetchJSON(url){
+  try{ return await (await fetch(url,{cache:'no-store'})).json(); }
+  catch(e){ return await (await fetch(url.replace('https://','http://'),{cache:'no-store'})).json(); }
 }
 
+// ---------------- 设置 ----------------
+function openCfg(){
+  $('inUid').value   = UID;
+  $('inTopic').value = TOPIC;
+  $('inLimit').value = LIMIT;
+  $('inPrice').value = PRICE;
+  $('modal').classList.add('show');
+}
+function closeCfg(){ $('modal').classList.remove('show'); }
+
 function saveCfg(){
-  UID   = $('uid').value.trim();
-  TOPIC = $('topic').value.trim() || 'dorm101';
+  UID   = $('inUid').value.trim();
+  TOPIC = $('inTopic').value.trim() || 'dorm101';
+  LIMIT = parseInt($('inLimit').value) || 800;
+  PRICE = parseFloat($('inPrice').value) || 0.6;
   localStorage.setItem('bemfa_uid', UID);
   localStorage.setItem('bemfa_topic', TOPIC);
-  $('panel').classList.remove('show');
-  $('room').textContent = TOPIC.slice(-3);
+  localStorage.setItem('bemfa_limit', LIMIT);
+  localStorage.setItem('bemfa_price', PRICE);
+  $('roomLabel').textContent = TOPIC.slice(-3);
+  $('stLimit').textContent = LIMIT + ' W';
+  closeCfg();
   poll();
 }
 
-function setConn(ok, txt){
-  $('dot').className = 'dot ' + (ok ? 'on' : 'off');
-  $('conn').textContent = txt;
+// ---------------- 场景识别 ----------------
+function sceneOf(p){
+  if(p < 5)   return '待机';
+  if(p < 30)  return '小功率充电';
+  if(p < 150) return '笔记本 / 台灯';
+  if(p < 500) return '中等负载';
+  return '大功率电器';
 }
 
-// ---- 巴法云接口 ----
-function infoUrl(){
-  return `https://apis.bemfa.com/vb/api/v2/topicInfo?openID=${encodeURIComponent(UID)}&type=1&topic=${encodeURIComponent(TOPIC)}`;
+// ---------------- 事件与告警 ----------------
+const EVENTS = [];
+let alarming = false;
+let alertCount = 0;
+
+function addEvent(text){
+  EVENTS.unshift({t:new Date().toTimeString().slice(0,5), text});
+  if(EVENTS.length > 12) EVENTS.pop();
+  const ul = $('events');
+  ul.innerHTML = EVENTS.map(e =>
+    `<li><span class="t">${e.t}</span><span>${e.text}</span></li>`).join('');
 }
-function sendUrl(cmd){
-  return `https://apis.bemfa.com/va/sendMessage?uid=${encodeURIComponent(UID)}&topic=${encodeURIComponent(TOPIC)}&type=1&msg=${cmd}`;
-}
-// 优先 https，失败自动退回 http
-async function fetchJSON(url){
+
+function beep(){
   try{
-    const r = await fetch(url, {cache:'no-store'});
-    return await r.json();
-  }catch(e){
-    const r2 = await fetch(url.replace('https://','http://'), {cache:'no-store'});
-    return await r2.json();
-  }
+    const c = new (window.AudioContext||window.webkitAudioContext)();
+    const o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.type='square'; o.frequency.value=880;
+    g.gain.setValueAtTime(.07,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.3);
+    o.start(); o.stop(c.currentTime+.3);
+  }catch(e){}
 }
 
+// ---------------- 状态渲染 ----------------
+function setConn(ok, txt){
+  $('dot').className = 'dot ' + (ok?'on':'off');
+  $('connTxt').textContent = txt;
+  $('stMqtt').textContent = ok ? '已连接并订阅' : '未连接';
+  $('stMqtt').className = 'v ' + (ok?'ok':'bad');
+}
+
+// ---------------- 轮询 ----------------
 async function poll(){
-  if(!UID){ setConn(false,'未配置'); return; }
+  if(!UID){ openCfg(); return; }
   try{
     const j = await fetchJSON(infoUrl());
-    if(j.code !== 0){ setConn(false, '私钥/主题错误'); return; }
+    if(j.code !== 0){ setConn(false,'私钥错误'); return; }
 
-    const d0 = j.data || {};
-    const online = !!d0.online;
+    const d = j.data || {};
+    const online = !!d.online;
     setConn(online, online ? '在线' : '离线');
-    $('last').textContent = d0.time || '—';
-    $('raw').textContent  = d0.msg  || '—';
-    if(!d0.msg) return;
+    $('stDev').textContent = online ? '在线' : '离线';
+    $('stDev').className = 'v ' + (online?'ok':'bad');
 
-    let d;
-    try{ d = JSON.parse(d0.msg); }catch(e){ return; }
-    if(typeof d.v !== 'number') return;
+    if(d.time) $('stTime').textContent = d.time.slice(11);
 
-    $('pw').innerHTML = d.p.toFixed(1) + '<small>W</small>';
-    $('v').textContent = d.v.toFixed(1);
-    $('a').textContent = d.i.toFixed(3);
-    $('e').textContent = d.e.toFixed(3);
+    // 距上次数据
+    if(d.unix){
+      const age = Math.max(0, Math.floor(Date.now()/1000 - d.unix));
+      $('stAge').textContent = age < 60 ? age + ' 秒前'
+        : (age < 3600 ? Math.floor(age/60) + ' 分钟前' : Math.floor(age/3600) + ' 小时前');
+    }
 
-    const on = d.sw === 1;
-    $('state').textContent = on ? '● 通电中' : '○ 已断电';
-    $('state').className   = 'state ' + (on ? 'on' : 'off');
+    if(!d.msg) return;
+    let m; try{ m = JSON.parse(d.msg); }catch(e){ return; }
+    if(typeof m.v !== 'number') return;
+
+    // 数值
+    $('pw').innerHTML = m.p.toFixed(1) + '<small>W</small>';
+    $('vV').innerHTML  = m.v.toFixed(1) + '<u>V</u>';
+    $('vA').innerHTML  = m.i.toFixed(3) + '<u>A</u>';
+    $('vP').innerHTML  = m.p.toFixed(1) + '<u>W</u>';
+    $('vE').innerHTML  = m.e.toFixed(3) + '<u>kWh</u>';
+    $('stCost').textContent = (m.e * PRICE).toFixed(2) + ' 元';
+
+    // 场景 / 开关
+    $('sceneChip').textContent = sceneOf(m.p);
+    const on = m.sw === 1;
+    $('stateChip').textContent = on ? '● 通电中' : '○ 已断电';
+    $('stateChip').className = 'chip ' + (on?'on':'off');
+
+    // 阈值
+    const over = m.p > LIMIT;
+    $('hero').classList.toggle('over', over);
+    $('stAlert').textContent = over ? '超阈值' : '正常';
+    $('stAlert').className = 'v ' + (over?'bad':'ok');
+
+    if(over){
+      $('alertBox').classList.add('show');
+      $('alertTitle').textContent = `⚠ 功率超过阈值 ${LIMIT} W`;
+      $('alertBody').textContent  = `当前 ${m.p.toFixed(1)} W，超出 ${(m.p-LIMIT).toFixed(1)} W。` +
+                                    (on ? ' 可点「断电」立即断开支路。' : '');
+      if(!alarming){
+        alarming = true;
+        alertCount++;
+        $('stCount').textContent = alertCount + ' 次';
+        addEvent(`功率 ${m.p.toFixed(0)}W 超过阈值 ${LIMIT}W`);
+        beep();
+      }
+    }else{
+      $('alertBox').classList.remove('show');
+      alarming = false;
+    }
 
     // 曲线
-    const t = new Date((d0.unix || 0) * 1000);
-    HIST.push({t: t.toTimeString().slice(0,5), p: d.p});
+    const t = new Date((d.unix||0)*1000);
+    HIST.push({t:t.toTimeString().slice(0,5), p:m.p});
     while(HIST.length > MAXP) HIST.shift();
     chart.setOption({
-      xAxis:{data: HIST.map(x=>x.t)},
-      series:[{data: HIST.map(x=>x.p)}]
+      xAxis:{data:HIST.map(x=>x.t)},
+      series:[{data:HIST.map(x=>x.p)}]
     });
+    $('chartHint').textContent = `${HIST.length} 个采样点`;
+
   }catch(e){
-    setConn(false, '网络错误');
+    setConn(false,'网络错误');
     console.warn(e);
   }
 }
 
+// ---------------- 控制 ----------------
 async function send(cmd){
-  if(!UID){ togglePanel(); return; }
+  if(!UID){ openCfg(); return; }
+  const label = cmd === 'on' ? '通电' : '断电';
   $('btnOn').disabled = $('btnOff').disabled = true;
   try{
     const j = await fetchJSON(sendUrl(cmd));
-    if(j.code !== 0){ alert('发送失败：' + j.message); }
+    if(j.code === 0){ addEvent('云端下发：' + label); }
+    else{ alert('发送失败：' + j.message); }
   }catch(e){ alert('发送失败，检查网络'); }
   setTimeout(()=>{ $('btnOn').disabled = $('btnOff').disabled = false; }, 800);
 }
 
-if(!UID) $('panel').classList.add('show');
+// ---------------- 启动 ----------------
+if(!UID) openCfg();
+addEvent('控制台已启动');
 poll();
 setInterval(poll, 3000);
 window.addEventListener('resize', ()=>chart.resize());
