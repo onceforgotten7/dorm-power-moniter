@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>宿舍用电监测</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1420; --card:#1a2233; --line:#26314a;
+    --txt:#e8eefc; --dim:#8a97b0; --accent:#3ea6ff;
+    --ok:#2ecc71; --warn:#ffb020; --danger:#ff5c5c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:16px;max-width:520px;margin:0 auto;
+  }
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .title{font-size:15px;font-weight:600;letter-spacing:.5px}
+  .title span{color:var(--dim);font-weight:400;font-size:12px;margin-left:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block;margin-right:6px}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.off{background:var(--danger)}
+  .gear{background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;padding:4px 8px}
+
+  .power-card{
+    background:linear-gradient(160deg,#1c2942,#151d2e);
+    border:1px solid var(--line);border-radius:16px;
+    padding:22px 18px;text-align:center;margin-bottom:12px;position:relative;overflow:hidden;
+  }
+  .power-card::after{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(circle at 50% 0%,rgba(62,166,255,.16),transparent 65%);
+    pointer-events:none;
+  }
+  .pw{font-size:56px;font-weight:700;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+  .pw small{font-size:18px;font-weight:500;color:var(--dim);margin-left:4px;letter-spacing:0}
+  .pw-label{font-size:12px;color:var(--dim);margin-top:8px;letter-spacing:2px}
+  .state{
+    display:inline-block;margin-top:14px;padding:4px 14px;border-radius:20px;
+    font-size:12px;border:1px solid var(--line);color:var(--dim);
+  }
+  .state.on{color:var(--ok);border-color:rgba(46,204,113,.4);background:rgba(46,204,113,.08)}
+  .state.off{color:var(--dim)}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+  .cell{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center}
+  .cell .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+  .cell .k{font-size:11px;color:var(--dim);margin-top:4px;letter-spacing:.5px}
+
+  .chart-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px 2px;margin-bottom:12px}
+  .chart{width:100%;height:150px}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .btn{
+    border:none;border-radius:12px;padding:16px;font-size:16px;font-weight:600;
+    cursor:pointer;transition:.15s;font-family:inherit;color:#fff;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-on{background:linear-gradient(135deg,#2ecc71,#1fa35a)}
+  .btn-off{background:linear-gradient(135deg,#3a4a66,#2a3548)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .meta{font-size:11px;color:var(--dim);line-height:1.9;word-break:break-all}
+  .meta b{color:#a9b8d4;font-weight:500}
+
+  .panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .panel.show{display:block}
+  .panel label{display:block;font-size:11px;color:var(--dim);margin:10px 0 5px}
+  .panel input{
+    width:100%;background:#0e1524;border:1px solid var(--line);border-radius:8px;
+    padding:10px;color:var(--txt);font-size:13px;font-family:inherit;
+  }
+  .panel .hint{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.7}
+  .panel .save{margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;
+    background:var(--accent);color:#06101d;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="title">宿舍用电监测<span id="room">101</span></div>
+  <div>
+    <span class="dot" id="dot"></span><span style="font-size:12px;color:var(--dim)" id="conn">未连接</span>
+    <button class="gear" onclick="togglePanel()">⚙</button>
+  </div>
+</div>
+
+<div class="panel" id="panel">
+  <label>巴法云私钥（32 位）</label>
+  <input id="uid" placeholder="在巴法云控制台首页复制">
+  <label>设备主题</label>
+  <input id="topic" placeholder="dorm101">
+  <button class="save" onclick="saveCfg()">保存</button>
+  <div class="hint">私钥只保存在本机浏览器里，不会上传。清空浏览器数据后需要重新填写。</div>
+</div>
+
+<div class="power-card">
+  <div class="pw" id="pw">--<small>W</small></div>
+  <div class="pw-label">实时功率</div>
+  <div class="state off" id="state">未知</div>
+</div>
+
+<div class="grid">
+  <div class="cell"><div class="v" id="v">--</div><div class="k">电压 V</div></div>
+  <div class="cell"><div class="v" id="a">--</div><div class="k">电流 A</div></div>
+  <div class="cell"><div class="v" id="e">--</div><div class="k">电量 kWh</div></div>
+</div>
+
+<div class="chart-wrap">
+  <div class="chart" id="chart"></div>
+</div>
+
+<div class="btns">
+  <button class="btn btn-on"  id="btnOn"  onclick="send('on')">通电</button>
+  <button class="btn btn-off" id="btnOff" onclick="send('off')">断电</button>
+</div>
+
+<div class="meta">
+  <div>最近更新：<b id="last">—</b></div>
+  <div>原始报文：<b id="raw">—</b></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let UID   = localStorage.getItem('bemfa_uid')   || '';
+let TOPIC = localStorage.getItem('bemfa_topic') || 'dorm101';
+
+$('uid').value   = UID;
+$('topic').value = TOPIC;
+
+const chart = echarts.init($('chart'), null, {renderer:'canvas'});
+const HIST  = [];
+const MAXP  = 60;              // 保留最近 60 个点
+
+chart.setOption({
+  grid:{left:38,right:12,top:14,bottom:22},
+  xAxis:{type:'category',show:false,data:[]},
+  yAxis:{
+    type:'value',min:0,
+    axisLine:{show:false},axisTick:{show:false},
+    splitLine:{lineStyle:{color:'#1f2a40'}},
+    axisLabel:{color:'#6b7a96',fontSize:10}
+  },
+  series:[{
+    type:'line',smooth:true,showSymbol:false,
+    data:[],
+    lineStyle:{width:2,color:'#3ea6ff'},
+    areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[
+      {offset:0,color:'rgba(62,166,255,.35)'},
+      {offset:1,color:'rgba(62,166,255,0)'}
+    ])}
+  }]
+});
+
+function togglePanel(){
+  $('panel').classList.toggle('show');
+}
+
+function saveCfg(){
+  UID   = $('uid').value.trim();
+  TOPIC = $('topic').value.trim() || 'dorm101';
+  localStorage.setItem('bemfa_uid', UID);
+  localStorage.setItem('bemfa_topic', TOPIC);
+  $('panel').classList.remove('show');
+  $('room').textContent = TOPIC.slice(-3);
+  poll();
+}
+
+function setConn(ok, txt){
+  $('dot').className = 'dot ' + (ok ? 'on' : 'off');
+  $('conn').textContent = txt;
+}
+
+// ---- 巴法云接口 ----
+function infoUrl(){
+  return `https://apis.bemfa.com/vb/api/v2/topicInfo?openID=${encodeURIComponent(UID)}&type=1&topic=${encodeURIComponent(TOPIC)}`;
+}
+function sendUrl(cmd){
+  return `https://apis.bemfa.com/va/sendMessage?uid=${encodeURIComponent(UID)}&topic=${encodeURIComponent(TOPIC)}&type=1&msg=${cmd}`;
+}
+// 优先 https，失败自动退回 http
+async function fetchJSON(url){
+  try{
+    const r = await fetch(url, {cache:'no-store'});
+    return await r.json();
+  }catch(e){
+    const r2 = await fetch(url.replace('https://','http://'), {cache:'no-store'});
+    return await r2.json();
+  }
+}
+
+async function poll(){
+  if(!UID){ setConn(false,'未配置'); return; }
+  try{
+    const j = await fetchJSON(infoUrl());
+    if(j.code !== 0){ setConn(false, '私钥/主题错误'); return; }
+
+    const d0 = j.data || {};
+    const online = !!d0.online;
+    setConn(online, online ? '在线' : '离线');
+    $('last').textContent = d0.time || '—';
+    $('raw').textContent  = d0.msg  || '—';
+    if(!d0.msg) return;
+
+    let d;
+    try{ d = JSON.parse(d0.msg); }catch(e){ return; }
+    if(typeof d.v !== 'number') return;
+
+    $('pw').innerHTML = d.p.toFixed(1) + '<small>W</small>';
+    $('v').textContent = d.v.toFixed(1);
+    $('a').textContent = d.i.toFixed(3);
+    $('e').textContent = d.e.toFixed(3);
+
+    const on = d.sw === 1;
+    $('state').textContent = on ? '● 通电中' : '○ 已断电';
+    $('state').className   = 'state ' + (on ? 'on' : 'off');
+
+    // 曲线
+    const t = new Date((d0.unix || 0) * 1000);
+    HIST.push({t: t.toTimeString().slice(0,5), p: d.p});
+    while(HIST.length > MAXP) HIST.shift();
+    chart.setOption({
+      xAxis:{data: HIST.map(x=>x.t)},
+      series:[{data: HIST.map(x=>x.p)}]
+    });
+  }catch(e){
+    setConn(false, '网络错误');
+    console.warn(e);
+  }
+}
+
+async function send(cmd){
+  if(!UID){ togglePanel(); return; }
+  $('btnOn').disabled = $('btnOff').disabled = true;
+  try{
+    const j = await fetchJSON(sendUrl(cmd));
+    if(j.code !== 0){ alert('发送失败：' + j.message); }
+  }catch(e){ alert('发送失败，检查网络'); }
+  setTimeout(()=>{ $('btnOn').disabled = $('btnOff').disabled = false; }, 800);
+}
+
+if(!UID) $('panel').classList.add('show');
+poll();
+setInterval(poll, 3000);
+window.addEventListener('resize', ()=>chart.resize());
+</script>
+</body>
+</html>
